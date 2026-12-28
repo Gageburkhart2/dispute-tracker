@@ -1,6 +1,6 @@
 from datetime import date
 
-from src.db import close_claim, connect
+from src.db import add_entry, close_claim, connect
 from src.flags import flags
 
 
@@ -53,6 +53,16 @@ def test_provisional_due():
     assert "provisional_due" in flags(conn, 1, date(2027, 3, 12))
     _event(conn, "2027-03-10", "provisional_credit")
     assert "provisional_due" not in flags(conn, 1, date(2027, 3, 12))
+
+
+def test_provisional_due_suppressed_by_ledger_entry():
+    conn = connect(":memory:")
+    _claim(conn)
+    add_entry(conn, 1, date(2027, 3, 14), "provisional_credit", 1000)
+    # Ledger entry dated 03-14 is not visible as of 03-13, so still flagged.
+    assert "provisional_due" in flags(conn, 1, date(2027, 3, 13))
+    # As of 03-14 the ledger row counts and suppresses the flag.
+    assert "provisional_due" not in flags(conn, 1, date(2027, 3, 14))
 
 
 def test_resolution_due():

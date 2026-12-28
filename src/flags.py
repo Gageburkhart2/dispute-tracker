@@ -51,7 +51,13 @@ def flags(conn, claim_id, as_of, holidays=()):
     dl = deadlines(notice_date, new_account=bool(new_account),
                    pos_debit=bool(pos_debit), foreign=bool(foreign_txn),
                    holidays=holidays)
-    if "provisional_credit" not in types and as_of >= dl["provisional_credit"] - timedelta(days=3):
+    ledger_credit = conn.execute(
+        "SELECT 1 FROM ledger WHERE claim_id = ? AND entry_type = 'provisional_credit' "
+        "AND entry_date <= ? LIMIT 1",
+        (claim_id, as_of_iso),
+    ).fetchone()
+    if ("provisional_credit" not in types and ledger_credit is None
+            and as_of >= dl["provisional_credit"] - timedelta(days=3)):
         out.append("provisional_due")
     if as_of >= dl["final_resolution"] - timedelta(days=7):
         out.append("resolution_due")
