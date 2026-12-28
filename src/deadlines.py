@@ -1,4 +1,4 @@
-"""Regulation E / Visa-style dispute deadlines."""
+"""Regulation E dispute deadlines (12 CFR 1005.11)."""
 from datetime import date, timedelta
 
 
@@ -18,7 +18,7 @@ def deadlines(notice_date, new_account=False, pos_debit=False, foreign=False, ho
 
 
 def _add_business_days(start, n, holidays):
-    hol = set(holidays)
+    hol = {date.fromisoformat(h) if isinstance(h, str) else h for h in holidays}
     day = start
     remaining = n
     while remaining > 0:

@@ -24,3 +24,8 @@ def test_new_account():
 def test_holiday_skipped():
     d = deadlines(date(2027, 3, 1), holidays=[date(2027, 3, 2)])
     assert d["provisional_credit"] == date(2027, 3, 16)
+
+def test_foreign_and_text_holiday():
+    d = deadlines(date(2027, 3, 1), foreign=True, holidays=["2027-03-02"])
+    assert d["provisional_credit"] == date(2027, 3, 16)
+    assert d["final_resolution"] == date(2027, 5, 30)
