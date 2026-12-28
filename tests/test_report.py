@@ -26,6 +26,19 @@ def test_report_lists_flagged_open_claims_oldest_first():
     assert "unconfirmed_upload" in rows[0][3]
 
 
+def test_overdue_claim_sorts_first():
+    conn = connect(":memory:")
+    # Old claim: final resolution 2027-02-19 (overdue as of 03-15).
+    overdue = create_claim(conn, date(2027, 1, 5), 5000)
+    # Recent claim: due 2027-04-24, not overdue.
+    recent = create_claim(conn, date(2027, 3, 10), 7000)
+    add_event(conn, recent, date(2027, 3, 10), "doc_uploaded")
+
+    rows = report(conn, date(2027, 3, 15))
+    assert [r[0] for r in rows] == [overdue, recent]
+    assert rows[0][4] < date(2027, 3, 15) < rows[1][4]
+
+
 def test_report_empty_when_nothing_flagged():
     conn = connect(":memory:")
     create_claim(conn, date(2027, 3, 2), 5000)

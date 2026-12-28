@@ -5,36 +5,43 @@ import sys
 from datetime import date
 
 from .db import connect
+from .deadlines import deadlines
 from .flags import flags
 
 
 def report(conn, as_of):
-    """Return (claim_id, notice_date, amount_cents, flags) for open claims with flags."""
+    """Return (claim_id, notice_date, amount_cents, flags, next_due) for flagged open claims."""
     rows = conn.execute(
-        "SELECT id, notice_date, amount_cents FROM claims WHERE outcome IS NULL "
-        "ORDER BY notice_date, id"
+        "SELECT id, notice_date, amount_cents, new_account, pos_debit, foreign_txn "
+        "FROM claims WHERE outcome IS NULL"
     ).fetchall()
     out = []
-    for claim_id, notice_date, amount_cents in rows:
+    for claim_id, notice_date, amount_cents, new_account, pos_debit, foreign_txn in rows:
         f = flags(conn, claim_id, as_of)
-        if f:
-            out.append((claim_id, notice_date, amount_cents, f))
+        if not f:
+            continue
+        dl = deadlines(date.fromisoformat(notice_date), new_account=bool(new_account),
+                       pos_debit=bool(pos_debit), foreign=bool(foreign_txn))
+        next_due = dl["provisional_credit"] if "provisional_due" in f else dl["final_resolution"]
+        out.append((claim_id, notice_date, amount_cents, f, next_due))
+    out.sort(key=lambda r: (r[4], r[0]))
     return out
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("db_path")
-    parser.add_argument("--as-of", default=date.today().isoformat(),
+    parser.add_argument("--as-of", type=date.fromisoformat, default=date.today(),
                         help="YYYY-MM-DD (default: today)")
     args = parser.parse_args(argv)
     if not os.path.exists(args.db_path):
         parser.error(f"no such database: {args.db_path}")
     conn = connect(args.db_path)
-    rows = report(conn, date.fromisoformat(args.as_of))
-    for claim_id, notice_date, amount_cents, f in rows:
+    rows = report(conn, args.as_of)
+    for claim_id, notice_date, amount_cents, f, next_due in rows:
+        overdue = " OVERDUE" if args.as_of > next_due else ""
         print(f"claim {claim_id} notice {notice_date} ${amount_cents / 100:.2f} "
-              f"needs attention: {', '.join(f)}")
+              f"due {next_due}{overdue} needs attention: {', '.join(f)}")
     if not rows:
         print("Nothing needs attention.")
 
