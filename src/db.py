@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS events (
 
 def connect(path):
     conn = sqlite3.connect(path)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(_SCHEMA)
     return conn
 
@@ -33,8 +34,13 @@ def connect(path):
 def close_claim(conn, claim_id, outcome, reason):
     if not reason or not str(reason).strip():
         raise ValueError("reason is required")
-    conn.execute(
-        "UPDATE claims SET outcome = ?, decision_reason = ? WHERE id = ?",
+    if outcome not in ("credit", "deny"):
+        raise ValueError(f"outcome must be 'credit' or 'deny', got {outcome!r}")
+    cur = conn.execute(
+        "UPDATE claims SET outcome = ?, decision_reason = ? "
+        "WHERE id = ? AND outcome IS NULL",
         (outcome, reason, claim_id),
     )
+    if cur.rowcount == 0:
+        raise ValueError(f"claim {claim_id} not found or already closed")
     conn.commit()
