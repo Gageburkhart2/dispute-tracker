@@ -19,6 +19,23 @@ Each line shows the claim, its notice date, amount, the next due date
 (`OVERDUE` when past), and the flags: `unconfirmed_upload`,
 `no_customer_response`, `provisional_due`, `resolution_due`.
 
+## Suspense report
+
+Claims resolved on paper but never fully cleared in the books leave an open
+balance sitting in the general ledger; left there, it skews the suspense
+account and hides real reconciling work behind old disputes.
+
+    python -m src.suspense demo.db --as-of 2027-03-20
+
+| Category | Meaning |
+|---|---|
+| `leftover_fee_interest` | Claim closed, only fee or interest credit left |
+| `closed_not_cleared` | Claim closed, credit still open |
+| `processing_problem` | Open claim with an unconfirmed upload |
+| `waiting` | Open claim with no problem detected |
+
+Ages are counted from the first credit: 0-29, 30-44, 45-59 and 60+ days.
+
 ## Modules
 
 - `src/deadlines.py` — Reg E deadlines: provisional credit (10 business days,
