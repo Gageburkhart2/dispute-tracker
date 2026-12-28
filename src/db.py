@@ -1,0 +1,40 @@
+"""SQLite storage for disputes."""
+import sqlite3
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS claims (
+    id INTEGER PRIMARY KEY,
+    notice_date TEXT,
+    amount_cents INTEGER,
+    new_account INTEGER,
+    pos_debit INTEGER,
+    foreign_txn INTEGER,
+    outcome TEXT CHECK(outcome IN ('credit','deny')),
+    decision_reason TEXT
+);
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY,
+    claim_id INTEGER REFERENCES claims(id),
+    event_date TEXT,
+    event_type TEXT CHECK(event_type IN (
+        'doc_uploaded','processor_confirmed','merchant_response',
+        'customer_contacted','customer_responded')),
+    note TEXT
+);
+"""
+
+
+def connect(path):
+    conn = sqlite3.connect(path)
+    conn.executescript(_SCHEMA)
+    return conn
+
+
+def close_claim(conn, claim_id, outcome, reason):
+    if not reason or not str(reason).strip():
+        raise ValueError("reason is required")
+    conn.execute(
+        "UPDATE claims SET outcome = ?, decision_reason = ? WHERE id = ?",
+        (outcome, reason, claim_id),
+    )
+    conn.commit()
