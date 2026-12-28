@@ -1,5 +1,6 @@
 """SQLite storage for disputes."""
 import sqlite3
+from datetime import date
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS claims (
@@ -10,7 +11,8 @@ CREATE TABLE IF NOT EXISTS claims (
     pos_debit INTEGER,
     foreign_txn INTEGER,
     outcome TEXT CHECK(outcome IN ('credit','deny')),
-    decision_reason TEXT
+    decision_reason TEXT,
+    closed_date TEXT
 );
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY,
@@ -52,15 +54,17 @@ def add_event(conn, claim_id, event_date, event_type, note=""):
     return cur.lastrowid
 
 
-def close_claim(conn, claim_id, outcome, reason):
+def close_claim(conn, claim_id, outcome, reason, closed_date=None):
     if not reason or not str(reason).strip():
         raise ValueError("reason is required")
     if outcome not in ("credit", "deny"):
         raise ValueError(f"outcome must be 'credit' or 'deny', got {outcome!r}")
+    if closed_date is None:
+        closed_date = date.today()
     cur = conn.execute(
-        "UPDATE claims SET outcome = ?, decision_reason = ? "
+        "UPDATE claims SET outcome = ?, decision_reason = ?, closed_date = ? "
         "WHERE id = ? AND outcome IS NULL",
-        (outcome, reason, claim_id),
+        (outcome, reason, closed_date.isoformat(), claim_id),
     )
     if cur.rowcount == 0:
         raise ValueError(f"claim {claim_id} not found or already closed")
