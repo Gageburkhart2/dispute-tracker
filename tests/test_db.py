@@ -1,8 +1,9 @@
 import sqlite3
+from datetime import date
 
 import pytest
 
-from src.db import close_claim, connect
+from src.db import add_event, close_claim, connect, create_claim
 
 
 @pytest.fixture
@@ -35,6 +36,27 @@ def test_invalid_event_type_raises(conn_with_claim):
             "INSERT INTO events (claim_id, event_date, event_type) "
             "VALUES (1, '2027-03-02', 'bogus_type')"
         )
+
+
+def test_create_and_add_event(conn_with_claim):
+    conn = conn_with_claim
+    claim_id = create_claim(conn, date(2027, 3, 1), 1234, new_account=True, pos_debit=False, foreign_txn=True)
+    assert conn.execute(
+        "SELECT notice_date, amount_cents, new_account, pos_debit, foreign_txn FROM claims WHERE id = ?",
+        (claim_id,),
+    ).fetchone() == ("2027-03-01", 1234, 1, 0, 1)
+    event_id = add_event(conn, claim_id, date(2027, 3, 2), "doc_uploaded", "receipt")
+    assert conn.execute(
+        "SELECT claim_id, event_date, event_type, note FROM events WHERE id = ?", (event_id,)
+    ).fetchone() == (claim_id, "2027-03-02", "doc_uploaded", "receipt")
+
+
+def test_create_claim_nonpositive_amount_raises():
+    conn = connect(":memory:")
+    with pytest.raises(ValueError):
+        create_claim(conn, date(2027, 3, 1), 0)
+    with pytest.raises(ValueError):
+        create_claim(conn, date(2027, 3, 1), -5)
 
 
 def test_close_claim_empty_reason_raises(conn_with_claim):

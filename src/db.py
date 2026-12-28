@@ -31,6 +31,27 @@ def connect(path):
     return conn
 
 
+def create_claim(conn, notice_date, amount_cents, new_account=False, pos_debit=False, foreign_txn=False):
+    if amount_cents <= 0:
+        raise ValueError("amount_cents must be positive")
+    cur = conn.execute(
+        "INSERT INTO claims (notice_date, amount_cents, new_account, pos_debit, foreign_txn) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (notice_date.isoformat(), amount_cents, int(new_account), int(pos_debit), int(foreign_txn)),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
+def add_event(conn, claim_id, event_date, event_type, note=""):
+    cur = conn.execute(
+        "INSERT INTO events (claim_id, event_date, event_type, note) VALUES (?, ?, ?, ?)",
+        (claim_id, event_date.isoformat(), event_type, note),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
 def close_claim(conn, claim_id, outcome, reason):
     if not reason or not str(reason).strip():
         raise ValueError("reason is required")

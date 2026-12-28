@@ -26,6 +26,16 @@ def test_unconfirmed_upload():
     assert "unconfirmed_upload" in flags(conn, 1, date(2027, 3, 4))
 
 
+def test_partial_confirmation_clears_only_oldest_upload():
+    conn = connect(":memory:")
+    _claim(conn)
+    _event(conn, "2027-03-02", "doc_uploaded")
+    _event(conn, "2027-03-03", "doc_uploaded")
+    _event(conn, "2027-03-04", "processor_confirmed")  # clears the 03-02 upload
+    # 03-03 upload still uncleared; +1 business day is 03-04, as_of 03-05 exceeds it
+    assert "unconfirmed_upload" in flags(conn, 1, date(2027, 3, 5))
+
+
 def test_no_customer_response():
     conn = connect(":memory:")
     _claim(conn)
