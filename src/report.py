@@ -9,7 +9,7 @@ from .deadlines import deadlines
 from .flags import flags
 
 
-def report(conn, as_of):
+def report(conn, as_of, holidays=()):
     """Return (claim_id, notice_date, amount_cents, flags, next_due) for flagged open claims."""
     rows = conn.execute(
         "SELECT id, notice_date, amount_cents, new_account, pos_debit, foreign_txn "
@@ -17,11 +17,12 @@ def report(conn, as_of):
     ).fetchall()
     out = []
     for claim_id, notice_date, amount_cents, new_account, pos_debit, foreign_txn in rows:
-        f = flags(conn, claim_id, as_of)
+        f = flags(conn, claim_id, as_of, holidays)
         if not f:
             continue
         dl = deadlines(date.fromisoformat(notice_date), new_account=bool(new_account),
-                       pos_debit=bool(pos_debit), foreign=bool(foreign_txn))
+                       pos_debit=bool(pos_debit), foreign=bool(foreign_txn),
+                       holidays=holidays)
         next_due = dl["provisional_credit"] if "provisional_due" in f else dl["final_resolution"]
         out.append((claim_id, notice_date, amount_cents, f, next_due))
     out.sort(key=lambda r: (r[4], r[0]))
@@ -33,11 +34,13 @@ def main(argv=None):
     parser.add_argument("db_path")
     parser.add_argument("--as-of", type=date.fromisoformat, default=date.today(),
                         help="YYYY-MM-DD (default: today)")
+    parser.add_argument("--holiday", type=date.fromisoformat, action="append", default=[],
+                        help="YYYY-MM-DD; repeatable")
     args = parser.parse_args(argv)
     if not os.path.exists(args.db_path):
         parser.error(f"no such database: {args.db_path}")
     conn = connect(args.db_path)
-    rows = report(conn, args.as_of)
+    rows = report(conn, args.as_of, args.holiday)
     for claim_id, notice_date, amount_cents, f, next_due in rows:
         overdue = " OVERDUE" if args.as_of > next_due else ""
         print(f"claim {claim_id} notice {notice_date} ${amount_cents / 100:.2f} "

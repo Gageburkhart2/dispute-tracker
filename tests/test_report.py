@@ -39,6 +39,15 @@ def test_overdue_claim_sorts_first():
     assert rows[0][4] < date(2027, 3, 15) < rows[1][4]
 
 
+def test_holiday_moves_next_due():
+    conn = connect(":memory:")
+    create_claim(conn, date(2027, 3, 1), 5000)  # provisional due 2027-03-15
+    plain = report(conn, date(2027, 3, 13))
+    with_holiday = report(conn, date(2027, 3, 13), holidays=[date(2027, 3, 10)])
+    assert plain[0][4] == date(2027, 3, 15)
+    assert with_holiday[0][4] == date(2027, 3, 16)
+
+
 def test_report_empty_when_nothing_flagged():
     conn = connect(":memory:")
     create_claim(conn, date(2027, 3, 2), 5000)
