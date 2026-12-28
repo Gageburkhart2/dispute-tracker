@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS events (
     event_date TEXT,
     event_type TEXT CHECK(event_type IN (
         'doc_uploaded','processor_confirmed','merchant_response',
-        'customer_contacted','customer_responded')),
+        'customer_contacted','customer_responded','provisional_credit')),
     note TEXT
 );
 """

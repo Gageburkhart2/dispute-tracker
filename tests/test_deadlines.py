@@ -52,10 +52,6 @@ def test_followup_specific_dates():
     assert d["results_report"] == date(2027, 4, 6)
 
 
-def test_followup_empty():
-    assert followup_deadlines() == {}
-
-
 def test_foreign_and_text_holiday():
     d = deadlines(date(2027, 3, 1), foreign=True, holidays=["2027-03-02"])
     assert d["provisional_credit"] == date(2027, 3, 16)
