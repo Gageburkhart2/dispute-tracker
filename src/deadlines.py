@@ -17,6 +17,23 @@ def deadlines(notice_date, new_account=False, pos_debit=False, foreign=False, ho
     }
 
 
+def followup_deadlines(credit_date=None, determined_date=None, completed_date=None, holidays=()):
+    """Return follow-up deadlines; a key appears only if its input date was given.
+
+    credit_notice: 2 business days after credit_date.
+    correction: 1 business day after determined_date (only when an error was found).
+    results_report: 3 business days after completed_date.
+    """
+    out = {}
+    if credit_date is not None:
+        out["credit_notice"] = _add_business_days(credit_date, 2, holidays)
+    if determined_date is not None:
+        out["correction"] = _add_business_days(determined_date, 1, holidays)
+    if completed_date is not None:
+        out["results_report"] = _add_business_days(completed_date, 3, holidays)
+    return out
+
+
 def _add_business_days(start, n, holidays):
     hol = {date.fromisoformat(h) if isinstance(h, str) else h for h in holidays}
     day = start
