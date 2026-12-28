@@ -23,6 +23,15 @@ CREATE TABLE IF NOT EXISTS events (
         'customer_contacted','customer_responded','provisional_credit')),
     note TEXT
 );
+CREATE TABLE IF NOT EXISTS ledger (
+    id INTEGER PRIMARY KEY,
+    claim_id INTEGER REFERENCES claims(id),
+    entry_date TEXT,
+    amount_cents INTEGER CHECK(amount_cents > 0),
+    entry_type TEXT CHECK(entry_type IN (
+        'provisional_credit','fee_credit','interest_credit',
+        'reversal','charge_off','recovery'))
+);
 """
 
 
@@ -49,6 +58,16 @@ def add_event(conn, claim_id, event_date, event_type, note=""):
     cur = conn.execute(
         "INSERT INTO events (claim_id, event_date, event_type, note) VALUES (?, ?, ?, ?)",
         (claim_id, event_date.isoformat(), event_type, note),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
+def add_entry(conn, claim_id, entry_date, entry_type, amount_cents):
+    cur = conn.execute(
+        "INSERT INTO ledger (claim_id, entry_date, entry_type, amount_cents) "
+        "VALUES (?, ?, ?, ?)",
+        (claim_id, entry_date.isoformat(), entry_type, amount_cents),
     )
     conn.commit()
     return cur.lastrowid

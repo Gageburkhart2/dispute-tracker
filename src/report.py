@@ -29,38 +29,6 @@ def report(conn, as_of, holidays=()):
     return out
 
 
-def _age_bucket(days):
-    if days <= 7:
-        return "0-7"
-    if days <= 30:
-        return "8-30"
-    return "31+"
-
-
-def suspense(conn, as_of):
-    """Return (claim_id, notice_date, amount_cents, days_since_close, bucket) for all claims.
-
-    A claim counts as closed only if it has an outcome and closed_date <= as_of.
-    Closed claims come first ordered by days_since_close (largest first),
-    then open claims by age (largest first).
-    """
-    rows = conn.execute(
-        "SELECT id, notice_date, amount_cents, outcome, closed_date FROM claims"
-    ).fetchall()
-    out = []
-    for claim_id, notice_date, amount_cents, outcome, closed_date in rows:
-        notice = date.fromisoformat(notice_date)
-        age = (as_of - notice).days
-        bucket = _age_bucket(age)
-        if outcome is not None and closed_date is not None and date.fromisoformat(closed_date) <= as_of:
-            days_since_close = (as_of - date.fromisoformat(closed_date)).days
-        else:
-            days_since_close = None
-        out.append((claim_id, notice_date, amount_cents, days_since_close, bucket))
-    out.sort(key=lambda r: (r[3] is None, -(r[3] if r[3] is not None else (as_of - date.fromisoformat(r[1])).days)))
-    return out
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("db_path")

@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from src.db import add_event, close_claim, connect, create_claim
+from src.db import add_entry, add_event, close_claim, connect, create_claim
 
 
 @pytest.fixture
@@ -85,6 +85,30 @@ def test_close_twice_raises(conn_with_claim):
     close_claim(conn, 1, "credit", "first")
     with pytest.raises(ValueError):
         close_claim(conn, 1, "credit", "second")
+
+
+def test_add_entry_round_trip(conn_with_claim):
+    entry_id = add_entry(conn_with_claim, 1, date(2027, 3, 5), "provisional_credit", 1234)
+    row = conn_with_claim.execute(
+        "SELECT claim_id, entry_date, entry_type, amount_cents FROM ledger WHERE id = ?",
+        (entry_id,),
+    ).fetchone()
+    assert row == (1, "2027-03-05", "provisional_credit", 1234)
+
+
+def test_add_entry_invalid_type_raises(conn_with_claim):
+    with pytest.raises(sqlite3.IntegrityError):
+        add_entry(conn_with_claim, 1, date(2027, 3, 5), "bogus_type", 500)
+
+
+def test_add_entry_nonpositive_amount_raises(conn_with_claim):
+    with pytest.raises(sqlite3.IntegrityError):
+        add_entry(conn_with_claim, 1, date(2027, 3, 5), "recovery", 0)
+
+
+def test_entry_missing_claim_raises(conn_with_claim):
+    with pytest.raises(sqlite3.IntegrityError):
+        add_entry(conn_with_claim, 999, date(2027, 3, 5), "fee_credit", 500)
 
 
 def test_close_none_outcome_raises(conn_with_claim):
