@@ -29,6 +29,33 @@ def test_all_matches():
     assert result == []
 
 
+def test_same_day_txns_aggregate_match():
+    # two txns on one date net to a single deposit match
+    d = date(2027, 3, 1)
+    result = reconcile(
+        [proc("A1", d, gross=100), proc("A2", d, gross=200)],
+        [led("A1", date(2027, 3, 2), 100), led("A2", date(2027, 3, 2), 200)],
+        [bank(date(2027, 3, 2), 300)],
+        as_of=date(2027, 3, 10),
+    )
+    assert result == []
+
+
+def test_same_day_txns_no_deposit_one_break():
+    d = date(2027, 3, 1)
+    result = reconcile(
+        [proc("A1", d, gross=100), proc("A2", d, gross=200)],
+        [led("A1", date(2027, 3, 2), 100), led("A2", date(2027, 3, 2), 200)],
+        [],
+        as_of=date(2027, 3, 10),
+    )
+    assert len(result) == 1
+    assert result[0]["category"] == "bank_mismatch"
+    assert result[0]["ref_id"] is None
+    assert result[0]["date"] == d
+    assert result[0]["amount_cents"] == 300
+
+
 def test_processor_duplicate():
     result = reconcile(
         [proc("A1", date(2027, 3, 1)), proc("A1", date(2027, 3, 4))],
@@ -98,7 +125,7 @@ def test_timing():
         as_of=date(2027, 3, 2),
     )
     assert categories(result) == ["timing"]
-    assert result[0]["ref_id"] == "A1"
+    assert result[0]["ref_id"] is None  # date-level break
     assert result[0]["amount_cents"] == 1000
 
 
@@ -112,7 +139,7 @@ def test_bank_mismatch():
         as_of=date(2027, 3, 6),
     )
     assert categories(result) == ["bank_mismatch", "bank_mismatch"]
-    assert result[0]["ref_id"] == "A1"  # txn break dated 2027-03-01, older
+    assert result[0]["ref_id"] is None  # date break dated 2027-03-01, older
     assert result[0]["date"] == date(2027, 3, 1)
     assert result[1]["ref_id"] is None  # unused deposit
     assert result[1]["date"] == date(2027, 3, 2)
@@ -126,7 +153,4 @@ def test_sorted_by_age_largest_first():
         as_of=date(2027, 3, 11),
     )
     bank_breaks = [b for b in result if b["category"] == "bank_mismatch"]
-    assert [(b["ref_id"], b["age_days"]) for b in bank_breaks] == [
-        ("A1", 10),
-        ("A2", 3),
-    ]
+    assert [b["age_days"] for b in bank_breaks] == [10, 3]

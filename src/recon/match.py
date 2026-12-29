@@ -44,19 +44,20 @@ def reconcile(processor, ledger, bank, as_of):
         if p and row["amount_cents"] != p["gross_cents"]:
             breaks.append(brk("amount_mismatch", ref, row["post_date"], row["amount_cents"] - p["gross_cents"]))
 
-    # 4. bank deposits matched per processor txn, oldest first
+    # 4. bank deposits matched per processor txn_date (net of all rows that day)
+    dates = sorted({r["txn_date"] for r in proc_first})
     used = set()
-    for row in sorted(proc_first, key=lambda r: r["txn_date"]):
-        net = row["gross_cents"] - row["fee_cents"]
-        window_end = row["txn_date"] + timedelta(days=2)
+    for d in dates:
+        net = sum(r["gross_cents"] - r["fee_cents"] for r in proc_first if r["txn_date"] == d)
+        window_end = d + timedelta(days=2)
         match = None
         for i, b in enumerate(bank):
-            if i not in used and b["amount_cents"] == net and row["txn_date"] <= b["deposit_date"] <= window_end:
+            if i not in used and b["amount_cents"] == net and d <= b["deposit_date"] <= window_end:
                 match = i
                 break
         if match is None:
             category = "timing" if as_of <= window_end else "bank_mismatch"
-            breaks.append(brk(category, row["ref_id"], row["txn_date"], net))
+            breaks.append(brk(category, None, d, net))
         else:
             used.add(match)
 
