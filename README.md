@@ -36,6 +36,28 @@ account and hides real reconciling work behind old disputes.
 
 Ages are counted from the first credit: 0-29, 30-44, 45-59 and 60+ days.
 
+## Settlement reconciliation (src/recon)
+
+Checks a processor settlement file against an internal ledger and a bank
+statement, and lists what does not tie out, oldest first.
+
+    python -m src.recon.demo
+    python -m src.recon recon_demo --as-of 2027-03-12
+
+![Reconciliation breaks](docs/recon.png)
+
+| Break | Meaning |
+|---|---|
+| `duplicate` | Reference ID appears twice in one file |
+| `missing_in_ledger` | In the processor file only |
+| `missing_in_processor` | In the ledger only |
+| `amount_mismatch` | Ledger differs from processor gross |
+| `timing` | No deposit yet, still within 2 days |
+| `bank_mismatch` | No deposit after 2 days, or an unexplained deposit |
+
+Limitations: made-up data. Deposits are matched on the day's net total within
+2 calendar days, so two days with equal totals can be paired wrongly.
+
 ## Modules
 
 - `src/deadlines.py` — Reg E deadlines: provisional credit (10 business days,
