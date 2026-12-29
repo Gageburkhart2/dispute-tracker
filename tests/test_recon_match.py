@@ -1,5 +1,7 @@
 from datetime import date
 
+from src.recon.demo import write_demo
+from src.recon.load import load_bank, load_ledger, load_processor
 from src.recon.match import reconcile
 
 
@@ -154,3 +156,21 @@ def test_sorted_by_age_largest_first():
     )
     bank_breaks = [b for b in result if b["category"] == "bank_mismatch"]
     assert [b["age_days"] for b in bank_breaks] == [10, 3]
+
+def test_demo_data_covers_every_category(tmp_path):
+    folder = write_demo(str(tmp_path / "recon_demo"))
+    result = reconcile(
+        load_processor(f"{folder}/processor.csv"),
+        load_ledger(f"{folder}/ledger.csv"),
+        load_bank(f"{folder}/bank.csv"),
+        as_of=date(2027, 3, 12),
+    )
+    seen = {b["category"] for b in result}
+    assert {
+        "duplicate",
+        "missing_in_ledger",
+        "missing_in_processor",
+        "amount_mismatch",
+        "bank_mismatch",
+        "timing",
+    } <= seen
