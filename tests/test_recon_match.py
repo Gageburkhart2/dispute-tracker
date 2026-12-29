@@ -1,0 +1,132 @@
+from datetime import date
+
+from src.recon.match import reconcile
+
+
+def proc(ref, d, gross=1000, fee=0):
+    return {"ref_id": ref, "txn_date": d, "gross_cents": gross, "fee_cents": fee}
+
+
+def led(ref, d, amount):
+    return {"ref_id": ref, "post_date": d, "amount_cents": amount}
+
+
+def bank(d, amount):
+    return {"deposit_date": d, "amount_cents": amount}
+
+
+def categories(result):
+    return [b["category"] for b in result]
+
+
+def test_all_matches():
+    result = reconcile(
+        [proc("A1", date(2027, 3, 1))],
+        [led("A1", date(2027, 3, 2), 1000)],
+        [bank(date(2027, 3, 3), 1000)],
+        as_of=date(2027, 3, 10),
+    )
+    assert result == []
+
+
+def test_processor_duplicate():
+    result = reconcile(
+        [proc("A1", date(2027, 3, 1)), proc("A1", date(2027, 3, 4))],
+        [led("A1", date(2027, 3, 2), 1000)],
+        [bank(date(2027, 3, 3), 1000)],
+        as_of=date(2027, 3, 10),
+    )
+    assert categories(result) == ["duplicate"]
+    assert result[0]["ref_id"] == "A1"
+    assert result[0]["date"] == date(2027, 3, 4)
+    assert result[0]["age_days"] == 6
+
+
+def test_ledger_duplicate():
+    result = reconcile(
+        [proc("A1", date(2027, 3, 1))],
+        [led("A1", date(2027, 3, 2), 1000), led("A1", date(2027, 3, 3), 1000)],
+        [bank(date(2027, 3, 3), 1000)],
+        as_of=date(2027, 3, 10),
+    )
+    assert categories(result) == ["duplicate"]
+    assert result[0]["date"] == date(2027, 3, 3)
+
+
+def test_missing_in_ledger():
+    result = reconcile(
+        [proc("A1", date(2027, 3, 1))],
+        [],
+        [bank(date(2027, 3, 3), 1000)],
+        as_of=date(2027, 3, 10),
+    )
+    assert categories(result) == ["missing_in_ledger"]
+    assert result[0]["ref_id"] == "A1"
+    assert result[0]["amount_cents"] == 1000
+
+
+def test_missing_in_processor():
+    result = reconcile(
+        [],
+        [led("B2", date(2027, 3, 2), 500)],
+        [],
+        as_of=date(2027, 3, 10),
+    )
+    assert categories(result) == ["missing_in_processor"]
+    assert result[0]["ref_id"] == "B2"
+
+
+def test_amount_mismatch():
+    # ledger posts 1200, processor gross is 1000 -> break of +200
+    result = reconcile(
+        [proc("A1", date(2027, 3, 1))],
+        [led("A1", date(2027, 3, 2), 1200)],
+        [bank(date(2027, 3, 3), 1000)],
+        as_of=date(2027, 3, 10),
+    )
+    assert categories(result) == ["amount_mismatch"]
+    assert result[0]["amount_cents"] == 200
+    assert result[0]["date"] == date(2027, 3, 2)
+
+
+def test_timing():
+    # no deposit yet and as_of is still inside the window
+    result = reconcile(
+        [proc("A1", date(2027, 3, 1))],
+        [led("A1", date(2027, 3, 2), 1000)],
+        [],
+        as_of=date(2027, 3, 2),
+    )
+    assert categories(result) == ["timing"]
+    assert result[0]["ref_id"] == "A1"
+    assert result[0]["amount_cents"] == 1000
+
+
+def test_bank_mismatch():
+    # window has closed with no deposit -> bank_mismatch for the txn,
+    # plus an extra deposit nobody consumed
+    result = reconcile(
+        [proc("A1", date(2027, 3, 1))],
+        [led("A1", date(2027, 3, 2), 1000)],
+        [bank(date(2027, 3, 2), 750)],
+        as_of=date(2027, 3, 6),
+    )
+    assert categories(result) == ["bank_mismatch", "bank_mismatch"]
+    assert result[0]["ref_id"] == "A1"  # txn break dated 2027-03-01, older
+    assert result[0]["date"] == date(2027, 3, 1)
+    assert result[1]["ref_id"] is None  # unused deposit
+    assert result[1]["date"] == date(2027, 3, 2)
+
+
+def test_sorted_by_age_largest_first():
+    result = reconcile(
+        [proc("A1", date(2027, 3, 1)), proc("A2", date(2027, 3, 8))],
+        [],
+        [],
+        as_of=date(2027, 3, 11),
+    )
+    bank_breaks = [b for b in result if b["category"] == "bank_mismatch"]
+    assert [(b["ref_id"], b["age_days"]) for b in bank_breaks] == [
+        ("A1", 10),
+        ("A2", 3),
+    ]
