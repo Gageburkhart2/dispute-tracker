@@ -8,7 +8,7 @@ Uses made-up data only. A learning project, not legal or compliance advice.
 
 Create a sample database:
 
-    python -m src.demo            # writes demo.db with 4 sample claims
+    python -m src.demo            # writes demo.db with 5 sample claims
 
 Report claims needing attention as of a date (defaults to today):
 
@@ -42,10 +42,11 @@ Ages are counted from the first credit: 0-29, 30-44, 45-59 and 60+ days.
   20 for new accounts) and final resolution (45 days, 90 for new account,
   POS debit, or foreign transaction), plus follow-up deadlines.
 - `src/db.py` — SQLite storage: `connect`, `create_claim`, `add_event`,
-  `close_claim`.
+  `close_claim`, `add_entry`.
 - `src/flags.py` — `flags()` for one claim as of a date; events after that
   date are ignored.
 - `src/report.py` — `report()` and the CLI above.
+- `src/suspense.py` — report of balances left uncleared on the ledger.
 - `src/demo.py` — builds `demo.db`.
 
 ## Limitations
